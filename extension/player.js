@@ -1,5 +1,5 @@
-// Puts a Download button on a video while the mouse is over it, on the top-left corner
-// since IDM puts its own panel on the top-right.
+// Puts a Download button on a video while the mouse is over it and the Video Downloader app
+// is open, on the top-left corner since IDM puts its own panel on the top-right.
 // Pressing it hands the video to the background worker, which works out the link.
 
 (() => {
@@ -12,6 +12,24 @@
   let target = null;
   let hideTimer = 0;
   let pending = 0;
+  // the button only shows while the Video Downloader app is open
+  let appOpen = false;
+  let appAsked = 0;
+  let hovered = null; // the video under the mouse right now
+  function askApp() {
+    if (Date.now() - appAsked < 2000) return;
+    appAsked = Date.now();
+    chrome.runtime
+      .sendMessage({ type: 'app-open' })
+      .then((r) => {
+        appOpen = !!r?.open;
+        if (!appOpen) hide(true);
+        else if (hovered && on) show(hovered);
+      })
+      .catch(() => {
+        appOpen = false;
+      });
+  }
 
   const host = document.createElement('div');
   host.style.cssText = 'all:initial;position:fixed;top:0;left:0;z-index:2147483647;display:none;';
@@ -98,7 +116,9 @@
         frame = 0;
         if (e.target === host) return show(target);
         const v = videoAt(e.clientX, e.clientY);
-        if (v) show(v);
+        hovered = v;
+        if (v) askApp();
+        if (v && appOpen) show(v);
         else if (target) hide(false);
       });
     },
@@ -128,7 +148,10 @@
     pending = 0;
     if (answer?.ok) setLabel('Sent to the app');
     else if (answer?.reason === 'reload') setLabel('Reload the page', true);
-    else setLabel('Open the app first', true);
+    else {
+      setLabel('Open the app first', true);
+      appOpen = false;
+    }
     setTimeout(() => {
       if (!pending) setLabel('Download');
     }, 2500);

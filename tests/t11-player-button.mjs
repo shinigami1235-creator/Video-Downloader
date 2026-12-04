@@ -48,6 +48,19 @@ await popup.check('#playerButton');
 await popup.close();
 await page.mouse.move(5, 650);
 
+// 0b. switched on, but the app is closed
+await fetch('http://127.0.0.1:5174/api/test/state', { method: 'POST', body: JSON.stringify({ appClosed: true }) });
+await page.waitForTimeout(2500);
+await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+await page.waitForTimeout(600);
+await page.mouse.move(box.x + box.width / 2 + 5, box.y + box.height / 2);
+await page.waitForTimeout(600);
+ok(!(await button(page))?.shown, 'no button while the app is closed');
+await fetch('http://127.0.0.1:5174/api/test/state', { method: 'POST', body: JSON.stringify({ appClosed: false }) });
+await page.waitForTimeout(2500);
+await page.mouse.move(5, 650);
+await page.waitForTimeout(300);
+
 // 1. a video file on the page
 let b = await button(page);
 ok(!b?.shown, 'the button waits for the mouse');

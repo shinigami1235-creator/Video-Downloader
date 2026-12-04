@@ -1,7 +1,7 @@
 // Adds the right-click menu, answers the Download button on players and remembers the
 // video streams each tab loads, which the popup lists alongside the players it finds.
 
-import { sendToApp, cookiesFor, isVideoRequest, streamKind, cleanUrl } from './common.js';
+import { findApp, sendToApp, cookiesFor, isVideoRequest, streamKind, cleanUrl } from './common.js';
 
 const MENU = {
   video: 'Download with Video Downloader',
@@ -114,6 +114,22 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 });
 
 // ---- the Download button on players (player.js) ------------------------------------
+
+// whether the app is open, asked by player.js before it shows the button; kept for a few
+// seconds so moving the mouse over videos doesn't knock on the app's door every time
+let appSeen = { at: 0, open: false };
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type !== 'app-open') return false;
+  if (Date.now() - appSeen.at < (appSeen.open ? 5000 : 2000)) {
+    reply({ open: appSeen.open });
+    return false;
+  }
+  findApp().then((port) => {
+    appSeen = { at: Date.now(), open: !!port };
+    reply({ open: !!port });
+  });
+  return true;
+});
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type !== 'player-download' || !sender.tab) return false;

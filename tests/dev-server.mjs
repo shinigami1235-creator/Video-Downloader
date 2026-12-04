@@ -682,7 +682,8 @@ ensureTestRoot().then(() => {
       const ext = /^(chrome|moz)-extension:\/\//.test(origin);
       const head = { 'content-type': 'application/json', ...(ext ? { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'Content-Type' } : {}) };
       if (req.method === 'OPTIONS') return res.writeHead(204, head).end();
-      if (req.method === 'GET' && req.url === '/ping') return res.writeHead(200, head).end('{"app":"video-downloader","version":1}');
+      // appClosed in the test state answers as if the app weren't running
+      if (req.method === 'GET' && req.url === '/ping') return testState.appClosed ? res.destroy() : res.writeHead(200, head).end('{"app":"video-downloader","version":1}');
       if (req.method === 'POST' && req.url === '/add') {
         if (!ext) return res.writeHead(403, head).end('{"error":"forbidden"}');
         let body = '';
