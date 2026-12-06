@@ -83,3 +83,19 @@ export function cleanUrl(url) {
     return url;
   }
 }
+
+/**
+ * Whether the page's own link is the video, which yt-dlp reads straight from the link.
+ * These sites play from a stream the page builds itself, so the link is the dependable way.
+ */
+export function isVideoPage(url) {
+  return [
+    /youtube\.com\/(watch|shorts|live)\b|youtu\.be\//i,
+    /facebook\.com\/(reels?\/\d|watch\/?\?(.*&)?v=\d|share\/(r|v)\/|.+\/videos\/)|fb\.watch\//i,
+    /tiktok\.com\/@[^/]+\/video/i,
+    /instagram\.com\/((p|reels?|tv)\/|stories\/)/i,
+    /threads\.(net|com)\/@[^/]+\/post\//i,
+    /vimeo\.com\/\d+/i,
+    /(x|twitter)\.com\/[^/]+\/status\/\d+/i,
+  ].some((re) => re.test(url || ''));
+}

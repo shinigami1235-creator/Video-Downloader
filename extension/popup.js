@@ -1,7 +1,7 @@
 // Lists the videos on the open page: players embedded in it, video tags with a
 // real file behind them, and streams the page loaded while playing.
 
-import { findApp, sendToApp, cookiesFor } from './common.js';
+import { findApp, sendToApp, cookiesFor, isVideoPage } from './common.js';
 
 const $ = (id) => document.getElementById(id);
 let tab = null;
@@ -68,8 +68,8 @@ async function collect() {
     if (x.url && !items.some((y) => y.url === x.url)) items.push(x);
   };
 
-  // the page itself is the video on YouTube, TikTok, Instagram, X and similar sites
-  if (/youtube\.com\/(watch|shorts)|youtu\.be\/|tiktok\.com\/@[^/]+\/video|instagram\.com\/((p|reel)s?|stories)\/|facebook\.com\/.+\/videos\/|vimeo\.com\/\d+|(x|twitter)\.com\/[^/]+\/status\/\d+/i.test(tab.url)) {
+  // the page itself is the video on YouTube, Facebook, TikTok, Instagram, X and similar sites
+  if (isVideoPage(tab.url)) {
     add({ url: tab.url, title: tab.title, detail: 'This page', thumb: youtubeThumb(tab.url), kind: 'page' });
   }
 
