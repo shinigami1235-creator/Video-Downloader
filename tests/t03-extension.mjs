@@ -21,6 +21,14 @@ console.log('extension id', id);
 
 const page = await ctx.newPage();
 await page.goto('http://127.0.0.1:8099/ext.html');
+// the extension puts nothing on the page itself, even with the mouse over a video
+{
+  const v = await page.locator('video').first().boundingBox();
+  if (v) await page.mouse.move(v.x + v.width / 2, v.y + v.height / 2);
+  await page.waitForTimeout(800);
+  const added = await page.evaluate(() => [...document.documentElement.children].filter((e) => e.style.zIndex === '2147483647').length);
+  if (added) { console.log('FAIL something was put on the page'); process.exitCode = 1; } else console.log('ok nothing is put on the page');
+}
 await page.evaluate(() => document.querySelector('video').play().catch(() => {}));
 await page.waitForTimeout(2500);
 const tabId = await worker.evaluate(async () => (await chrome.tabs.query({ url: 'http://127.0.0.1:8099/*' }))[0].id);

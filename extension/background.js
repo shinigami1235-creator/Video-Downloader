@@ -1,38 +1,22 @@
-// Adds the right-click menu, answers the Download button on players and remembers the
-// video streams each tab loads, which the popup lists alongside the players it finds.
+// Adds the right-click menu and remembers the video streams each tab loads, which the
+// popup lists alongside the players it finds.
 
-import { findApp, sendToApp, cookiesFor, isVideoRequest, streamKind, cleanUrl } from './common.js';
+import { sendToApp, cookiesFor, isVideoRequest, streamKind, cleanUrl } from './common.js';
 
 const MENU = {
   video: 'Download with Video Downloader',
   link: 'Download this link with Video Downloader',
   page: 'Find videos on this page with Video Downloader',
-  button: 'Show the Download button on videos',
 };
-
-// the Download button on players is off until switched on here, in the popup or with Alt+Shift+D
-const buttonOn = async () => (await chrome.storage.local.get('playerButton')).playerButton === true;
-const setButton = (on) => chrome.storage.local.set({ playerButton: on });
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'video', title: MENU.video, contexts: ['video', 'audio', 'frame'] });
     chrome.contextMenus.create({ id: 'link', title: MENU.link, contexts: ['link'] });
     chrome.contextMenus.create({ id: 'page', title: MENU.page, contexts: ['page', 'image'] });
-    buttonOn().then((on) =>
-      chrome.contextMenus.create({ id: 'button', title: MENU.button, type: 'checkbox', checked: on, contexts: ['all'] }),
-    );
   });
-});
-
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && 'playerButton' in changes) {
-    chrome.contextMenus.update('button', { checked: changes.playerButton.newValue === true }, () => void chrome.runtime.lastError);
-  }
-});
-
-chrome.commands.onCommand.addListener(async (name) => {
-  if (name === 'toggle-button') setButton(!(await buttonOn()));
+  // the Download button on players was taken out in 1.3.0
+  chrome.storage.local.remove('playerButton');
 });
 
 // ---- streams each tab loads ----------------------------------------------------
@@ -99,7 +83,6 @@ async function send(page, item) {
 }
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  if (info.menuItemId === 'button') return setButton(!!info.checked);
   const page = { url: tab?.url || info.pageUrl || '', title: tab?.title || '' };
   let item = null;
   if (info.menuItemId === 'link' && info.linkUrl) {
@@ -111,34 +94,4 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   }
   if (!item?.url) return;
   if (!(await send(page, item))) notify('Open the Video Downloader app, then try again.');
-});
-
-// ---- the Download button on players (player.js) ------------------------------------
-
-// whether the app is open, asked by player.js before it shows the button; kept for a few
-// seconds so moving the mouse over videos doesn't knock on the app's door every time
-let appSeen = { at: 0, open: false };
-chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg?.type !== 'app-open') return false;
-  if (Date.now() - appSeen.at < (appSeen.open ? 5000 : 2000)) {
-    reply({ open: appSeen.open });
-    return false;
-  }
-  findApp().then((port) => {
-    appSeen = { at: Date.now(), open: !!port };
-    reply({ open: !!port });
-  });
-  return true;
-});
-
-chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg?.type !== 'player-download' || !sender.tab) return false;
-  (async () => {
-    const tab = sender.tab;
-    const page = { url: tab.url || '', title: tab.title || msg.title || '' };
-    const frameUrl = sender.frameId ? sender.url || '' : '';
-    const item = await itemForVideo({ src: msg.src, frameUrl, page, tabId: tab.id });
-    reply({ ok: !!item?.url && (await send(page, item)) });
-  })();
-  return true;
 });
