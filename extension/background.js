@@ -1,7 +1,7 @@
 // Adds the right-click menu and remembers the video streams each tab loads, which the
 // popup lists alongside the players it finds.
 
-import { sendToApp, cookiesFor, isVideoRequest, streamKind, cleanUrl, pairStreams } from './common.js';
+import { sendToApp, cookiesFor, isVideoRequest, streamKind, cleanUrl, pairStreams, isMetaStream, isVideoPage } from './common.js';
 
 const MENU = {
   video: 'Download with Video Downloader',
@@ -38,19 +38,28 @@ function remember(tabId, entry) {
 }
 
 chrome.webRequest.onHeadersReceived.addListener(
-  (d) => {
-    if (d.tabId < 0) return;
+  async (d) => {
     const headers = Object.fromEntries((d.responseHeaders || []).map((h) => [h.name.toLowerCase(), h.value || '']));
     const type = headers['content-type'] || '';
     const range = /\/(\d+)$/.exec(headers['content-range'] || '');
     const size = range ? Number(range[1]) : Number(headers['content-length'] || 0);
     if (!isVideoRequest(d.url, type, size)) return;
     const url = cleanUrl(d.url);
-    remember(d.tabId, { url, kind: streamKind(url, type), size, frameUrl: d.frameId ? d.initiator || '' : '', at: Date.now() });
+    const entry = { url, kind: streamKind(url, type), size, frameUrl: d.frameId > 0 ? d.initiator || '' : '', at: Date.now() };
+    for (const id of await tabsFor(d)) remember(id, entry);
   },
   { urls: ['<all_urls>'], types: ['media', 'xmlhttprequest', 'other', 'sub_frame'] },
   ['responseHeaders'],
 );
+
+// Instagram and Facebook can load videos through the site's own background worker, and
+// those requests belong to no tab, so they go to the tabs open on that site
+async function tabsFor(d) {
+  if (d.tabId >= 0) return [d.tabId];
+  if (!d.initiator || !isMetaStream(d.url)) return [];
+  const tabs = await chrome.tabs.query({ url: `${d.initiator}/*` }).catch(() => []);
+  return tabs.map((t) => t.id);
+}
 
 chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (info.url) chrome.storage.session.remove(key(tabId));
@@ -95,6 +104,10 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     item = { url: info.linkUrl, title: info.selectionText || '', kind: 'link' };
   } else if (info.menuItemId === 'video') {
     item = await itemForVideo({ src: info.srcUrl, frameUrl: info.frameUrl, page, tabId: tab?.id });
+  } else if (!isVideoPage(page.url) && tab?.id != null && (await latestStream(tab.id))) {
+    // a page with no video link of its own, like a chat, where the site covers the video
+    // so only the page menu shows: send the video the tab played
+    item = await itemForVideo({ page, tabId: tab.id });
   } else {
     item = { url: page.url, title: page.title, kind: 'page' };
   }
