@@ -1,7 +1,7 @@
 // Lists the videos on the open page: players embedded in it, video tags with a
 // real file behind them, and streams the page loaded while playing.
 
-import { findApp, sendToApp, cookiesFor, isVideoPage } from './common.js';
+import { findApp, sendToApp, cookiesFor, isVideoPage, pairStreams } from './common.js';
 
 const $ = (id) => document.getElementById(id);
 let tab = null;
@@ -97,12 +97,14 @@ async function collect() {
   }
 
   const key = `streams-${tab.id}`;
-  const streams = (await chrome.storage.session.get(key))[key] || [];
+  const streams = pairStreams((await chrome.storage.session.get(key))[key] || []);
   streams.forEach((s, i) => {
+    const mb = (s.size || 0) / 1e6;
     add({
       url: s.url,
+      audioUrl: s.audioUrl,
       title: streams.length > 1 ? `${tab.title} (${i + 1})` : tab.title,
-      detail: s.kind + (s.size ? ` · ${Math.round(s.size / 1e6)} MB` : '') + ' · loaded while playing',
+      detail: (s.audioUrl ? 'Video with its sound' : s.kind) + (mb ? ` · ${mb < 1 ? '<1' : Math.round(mb)} MB` : '') + ' · loaded while playing',
       thumb: '',
       kind: 'media',
     });
@@ -159,7 +161,7 @@ async function send(items) {
   try {
     const page = { url: tab.url, title: tab.title };
     const cookies = $('signIn').checked ? await cookiesFor([tab.url, ...items.map((x) => x.url)]) : [];
-    const ok = await sendToApp({ page, items: items.map(({ url, title, thumb, kind, duration }) => ({ url, title, thumb, kind, duration })), cookies });
+    const ok = await sendToApp({ page, items: items.map(({ url, audioUrl, title, thumb, kind, duration }) => ({ url, audioUrl, title, thumb, kind, duration })), cookies });
     if (!ok) throw new Error('closed');
     window.close();
   } catch {

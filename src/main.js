@@ -754,7 +754,7 @@ async function fromExtension(payload) {
   if (items.length === 1) {
     const it = items[0];
     $('linkInput').value = it.url;
-    return look(it.url, auth, it.kind === 'media' ? it.title || page.title : '');
+    return look(it.url, it.audioUrl ? { ...auth, audioUrl: it.audioUrl } : auth, it.kind === 'media' ? it.title || page.title : '');
   }
   openList({
     title: page.title || 'Videos on this page',
@@ -766,7 +766,7 @@ async function fromExtension(payload) {
       duration: x.duration || 0,
       // a stream file has no title of its own, so the name the extension gave it is kept
       fixedName: x.kind === 'media',
-      auth: { ...auth, referer: page.url || '' },
+      auth: { ...auth, referer: page.url || '', ...(x.audioUrl ? { audioUrl: x.audioUrl } : {}) },
     })),
     auth,
   });

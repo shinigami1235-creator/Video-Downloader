@@ -50,8 +50,41 @@ export async function cookiesFor(urls) {
 }
 
 /** True for a request that carries a whole video, a whole song or a stream's playlist, rather than one piece of it. */
+/**
+ * Facebook and Instagram load a video as a run of pieces of one file, each link marked with
+ * bytestart, and send the picture and the sound as two files. Their links carry an efg value
+ * that names the file, and the CDN hosts are fbcdn.net and cdninstagram.com.
+ */
+export function isMetaStream(url) {
+  return /(^https?:\/\/[^/]*(fbcdn\.net|cdninstagram\.com)\/|[?&]efg=)/i.test(url);
+}
+
+/** The efg value of a Facebook or Instagram file, which is base64 JSON describing it. */
+function metaInfo(url) {
+  try {
+    const efg = new URL(url).searchParams.get('efg') || '';
+    return atob(efg.replace(/-/g, '+').replace(/_/g, '/'));
+  } catch {
+    return '';
+  }
+}
+
+/** Whether a Facebook or Instagram file is the sound half: its vencode_tag ends in audio. */
+export function isMetaSound(url, contentType = '') {
+  return /^audio\//i.test(contentType) || /"vencode_tag"\s*:\s*"[^"]*audio/i.test(metaInfo(url));
+}
+
+/** The id of the video a Facebook or Instagram file belongs to, shared by its picture and sound. */
+export function metaVideoId(url) {
+  return (/"(?:video_id|xpv_asset_id)"\s*:\s*"?(\d+)/.exec(metaInfo(url)) || [])[1] || '';
+}
+
 export function isVideoRequest(url, contentType = '', size = 0) {
   if (/googlevideo\.com|\.ytimg\.com|doubleclick|googlesyndication|imasdk/i.test(url)) return false;
+  if (isMetaStream(url) && /^(video|audio)\//i.test(contentType)) {
+    // a chat clip of a few seconds is small, so only images and stray bits are left out
+    return !size || size > (isMetaSound(url, contentType) ? 8 : 40) * 1024;
+  }
   if (/\.(ts|m4s|aac|vtt|webvtt|key)(\?|$)/i.test(url) || /[?&](range|bytestart)=|\/seg[-_]?\d|\/segment|\/chunk|\/frag/i.test(url)) return false;
   const type = contentType.toLowerCase();
   if (/mpegurl|dash\+xml/.test(type) || /\.(m3u8|mpd)(\?|$)/i.test(url)) return true;
@@ -67,6 +100,7 @@ export function isAudio(url, contentType = '') {
 }
 
 export function streamKind(url, contentType = '') {
+  if (isMetaStream(url)) return isMetaSound(url, contentType) ? 'Sound' : 'Video file';
   if (/mpegurl/i.test(contentType) || /\.m3u8/i.test(url)) return 'HLS stream';
   if (/dash\+xml/i.test(contentType) || /\.mpd/i.test(url)) return 'DASH stream';
   if (isAudio(url, contentType)) return 'Audio file';
@@ -98,4 +132,33 @@ export function isVideoPage(url) {
     /vimeo\.com\/\d+/i,
     /(x|twitter)\.com\/[^/]+\/status\/\d+/i,
   ].some((re) => re.test(url || ''));
+}
+
+/**
+ * The streams to offer: a Facebook or Instagram picture file gets the sound file caught
+ * closest in time to it as its audioUrl, and those sound files aren't listed on their own.
+ */
+export function pairStreams(list) {
+  const sounds = list.filter((s) => s.kind === 'Sound');
+  const used = new Set();
+  const out = [];
+  for (const s of list) {
+    if (s.kind === 'Sound') continue;
+    if (isMetaStream(s.url) && sounds.length) {
+      // the sound with the same video id; one with no id is matched by the time it was caught
+      const id = metaVideoId(s.url);
+      const same = id ? sounds.filter((a) => metaVideoId(a.url) === id) : [];
+      const pool = same.length ? same : sounds.filter((a) => !id || !metaVideoId(a.url));
+      if (!pool.length) {
+        out.push(s);
+        continue;
+      }
+      const near = pool.reduce((a, b) => (Math.abs(b.at - s.at) < Math.abs(a.at - s.at) ? b : a));
+      used.add(near.url);
+      out.push({ ...s, audioUrl: near.url });
+    } else out.push(s);
+  }
+  // a sound file with no picture to go with it, like a voice message, is offered as it is
+  for (const s of sounds) if (!used.has(s.url)) out.push({ ...s, kind: 'Audio file' });
+  return out;
 }

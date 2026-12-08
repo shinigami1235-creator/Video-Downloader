@@ -186,7 +186,8 @@ export class Queue {
           it.partIndex = sections ? k + 1 : 0;
           const before = errors.length;
           try {
-            await this.runYtdlp(it, downloadArgs(it.url, workDir ? { ...opts, folder: workDir } : opts), controller.signal, errors, paint);
+            if (it.opts.auth?.audioUrl && !sections) await this.joinStreams(it, workDir || opts.folder, controller.signal, paint);
+            else await this.runYtdlp(it, downloadArgs(it.url, workDir ? { ...opts, folder: workDir } : opts), controller.signal, errors, paint);
           } catch (e) {
             if (e?.name === 'AbortError' || !sections) throw e;
             // one part failing still leaves the others
@@ -263,6 +264,46 @@ export class Queue {
   }
 
   /** One yt-dlp run, feeding its progress into the item. */
+  /**
+   * Facebook and Instagram send a video's picture and sound as two files, which the browser
+   * extension catches as the video plays. FFmpeg fetches both and puts them in one MP4, or
+   * keeps only the sound for MP3, M4A and transcripts.
+   */
+  async joinStreams(it, folder, signal, paint) {
+    const type = it.opts.type;
+    const soundOnly = type === 'mp3' || type === 'm4a' || type === 'transcript';
+    const ext = type === 'mp3' ? '.mp3' : soundOnly ? '.m4a' : '.mp4';
+    const stem = safeName(it.opts.name || it.title);
+    let out = join(folder, stem + ext);
+    for (let n = 2; await exists(out).catch(() => false); n++) out = join(folder, `${stem} (${n})${ext}`);
+    const ua = ['-user_agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'];
+    const audio = [...ua, '-i', it.opts.auth.audioUrl];
+    const args = soundOnly
+      ? ['-hide_banner', '-y', ...audio, '-vn', ...(type === 'mp3' ? ['-c:a', 'libmp3lame', '-q:a', '2'] : ['-c:a', 'copy']), out]
+      : ['-hide_banner', '-y', ...ua, '-i', it.url, ...audio, '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', '-movflags', '+faststart', out];
+    it.status = 'downloading';
+    it.step = '';
+    it.percent = 0;
+    it.tmpFiles.add(out);
+    paint(true);
+    await runProcess(tools.ffmpeg, args, {
+      signal,
+      keep: 30,
+      onLine: (line) => {
+        const m = /time=(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(line);
+        if (m && it.duration) {
+          it.percent = Math.min(100, ((+m[1] * 3600 + +m[2] * 60 + +m[3]) / it.duration) * 100);
+          paint();
+        }
+      },
+    }).catch((e) => {
+      if (e?.name === 'AbortError') throw e;
+      throw Object.assign(new Error("The video's picture and sound couldn't be downloaded. Play it again in the browser and send it once more."), { shrink: true, tail: e?.tail });
+    });
+    it.tmpFiles.delete(out);
+    it.files.push(out);
+  }
+
   runYtdlp(it, args, signal, errors, paint) {
     return runProcess(tools.ytdlp, args, {
       env: ytdlpEnv(),

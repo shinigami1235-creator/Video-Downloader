@@ -10,3 +10,4 @@ tests/media/*.mp3
 tests/media/*.wav
 src-tauri/binaries
 updater-key/
+tests/media/*.m4a

@@ -1,0 +1,14 @@
+<html><head><title>Instagram chat test</title></head><body>
+<h1>Instagram chat test</h1>
+<!-- Instagram plays a chat video from pieces of two files, picture and sound, which it
+     fetches itself with bytestart and byteend in the link, like this page does -->
+<video id="v" width="360" height="640" style="background:#111"></video>
+<script>
+  const efg = (o) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const pic = '/meta-v.mp4?efg=' + efg({ vencode_tag: 'dash_baseline_1_v1', video_id: 1234567890 }) + '&_nc_ht=test';
+  const snd = '/meta-a.m4a?efg=' + efg({ vencode_tag: 'dash_ln_heaac_vbr3_audio', video_id: 1234567890 }) + '&_nc_ht=test';
+  // another video's sound, to check the picture is paired with its own
+  const other = '/meta-a2.m4a?efg=' + efg({ vencode_tag: 'dash_ln_heaac_vbr3_audio', video_id: 999 }) + '&_nc_ht=test';
+  window.loaded = Promise.all([pic, snd, other].flatMap((u) => [0, 1].map((k) => fetch(`${u}&bytestart=${k * 9000}&byteend=${k * 9000 + 8999}`).then((r) => r.arrayBuffer()))));
+</script>
+</body></html>

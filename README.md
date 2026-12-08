@@ -90,6 +90,8 @@ Videos are saved as H.264 MP4 up to 1080p since that plays everywhere, the Video
 
 The extension works in Chrome and Edge. Right-clicking a video gives Download with Video Downloader, and right-clicking anywhere else on a page gives Find videos on this page. Clicking the extension's icon lists every video on the page with a tick box. The app has to be open since the extension only passes links to it.
 
+Videos sent in Instagram and Facebook chats work the same way. Open the video, let it play for a few seconds, then click the extension's icon. Those sites send the picture and the sound as two files, so the list shows the video once as Video with its sound, and the app joins the two into one MP4.
+
 The extension also notes the video streams a page loads while a video plays. That catches videos a site starts by script, which the app can't find from the page link alone, so play the video for a few seconds before opening the list.
 
 Links sent from the extension carry the browser's sign-in for that site, which Instagram, members-only and age-restricted videos need. Untick Use my sign-in for this site in the extension's list to send links without it. The app deletes the sign-in file once the download is done, and clears any left over each time it starts.

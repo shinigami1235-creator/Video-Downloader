@@ -1,7 +1,7 @@
 // Adds the right-click menu and remembers the video streams each tab loads, which the
 // popup lists alongside the players it finds.
 
-import { sendToApp, cookiesFor, isVideoRequest, streamKind, cleanUrl } from './common.js';
+import { sendToApp, cookiesFor, isVideoRequest, streamKind, cleanUrl, pairStreams } from './common.js';
 
 const MENU = {
   video: 'Download with Video Downloader',
@@ -23,12 +23,18 @@ chrome.runtime.onInstalled.addListener(() => {
 
 const key = (tabId) => `streams-${tabId}`;
 
-async function remember(tabId, entry) {
-  const k = key(tabId);
-  const list = (await chrome.storage.session.get(k))[k] || [];
-  if (list.some((x) => x.url === entry.url)) return;
-  list.push(entry);
-  await chrome.storage.session.set({ [k]: list.slice(-30) });
+// saves run one after another, since a picture and its sound load at the same moment and
+// two saves read at once would each write back a list without the other's file
+let saving = Promise.resolve();
+function remember(tabId, entry) {
+  saving = saving.then(async () => {
+    const k = key(tabId);
+    const list = (await chrome.storage.session.get(k))[k] || [];
+    if (list.some((x) => x.url === entry.url)) return;
+    list.push(entry);
+    await chrome.storage.session.set({ [k]: list.slice(-30) });
+  }).catch(() => {});
+  return saving;
 }
 
 chrome.webRequest.onHeadersReceived.addListener(
@@ -54,8 +60,8 @@ chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove(key(t
 // ---- right-click ------------------------------------------------------------------
 
 async function latestStream(tabId) {
-  const list = (await chrome.storage.session.get(key(tabId)))[key(tabId)] || [];
-  return list[list.length - 1] || null;
+  const list = pairStreams((await chrome.storage.session.get(key(tabId)))[key(tabId)] || []);
+  return list.sort((a, b) => a.at - b.at)[list.length - 1] || null;
 }
 
 function notify(message) {
@@ -68,7 +74,7 @@ async function itemForVideo({ src, frameUrl, page, tabId }) {
   if (frameUrl && frameUrl !== page.url) return { url: frameUrl, title: '', kind: 'embed' };
   // the player plays a stream it assembles itself, so send the stream it loaded
   const s = tabId != null ? await latestStream(tabId) : null;
-  return s ? { url: s.url, title: page.title, kind: 'media' } : { url: page.url, title: page.title, kind: 'page' };
+  return s ? { url: s.url, audioUrl: s.audioUrl, title: page.title, kind: 'media' } : { url: page.url, title: page.title, kind: 'page' };
 }
 
 /** Sends one item with the browser's sign-in. Returns false when the app is closed. */

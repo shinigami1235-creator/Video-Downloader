@@ -7,7 +7,7 @@ http.createServer((req, res) => {
   const file = path.join(dir, decodeURIComponent(new URL(req.url, 'http://x').pathname));
   if (!file.startsWith(dir) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
   const size = fs.statSync(file).size;
-  const type = file.endsWith('.html') ? 'text/html' : file.endsWith('.webm') ? 'video/webm' : file.endsWith('.mp3') ? 'audio/mpeg' : 'video/mp4';
+  const type = file.endsWith('.html') ? 'text/html' : file.endsWith('.webm') ? 'video/webm' : file.endsWith('.mp3') ? 'audio/mpeg' : file.endsWith('.m4a') ? 'audio/mp4' : 'video/mp4';
   let start = 0, end = size - 1, code = 200;
   const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
   if (m) { start = m[1] ? +m[1] : 0; end = m[2] ? +m[2] : size - 1; code = 206; }
