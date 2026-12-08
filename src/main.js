@@ -279,7 +279,7 @@ function listInLink(url) {
   }
 }
 
-async function look(url = $('linkInput').value.trim(), auth = null, fallbackTitle = '') {
+async function look(url = $('linkInput').value.trim(), auth = null, fallbackTitle = '', fallbackThumb = '') {
   if (!url) return;
   const found = linksIn(url);
   if (found.length === 1 && found[0] !== url) {
@@ -331,6 +331,8 @@ async function look(url = $('linkInput').value.trim(), auth = null, fallbackTitl
         info.title = fallbackTitle;
         info.fixedName = true;
       }
+      // a file a page plays has no picture of its own; the extension sends a frame of it
+      if (!info.thumb && fallbackThumb) info.thumb = fallbackThumb;
       openOne(info, auth);
     }
   } catch (e) {
@@ -754,7 +756,7 @@ async function fromExtension(payload) {
   if (items.length === 1) {
     const it = items[0];
     $('linkInput').value = it.url;
-    return look(it.url, it.audioUrl ? { ...auth, audioUrl: it.audioUrl } : auth, it.kind === 'media' ? it.title || page.title : '');
+    return look(it.url, it.audioUrl ? { ...auth, audioUrl: it.audioUrl } : auth, it.kind === 'media' ? it.title || page.title : '', it.thumb || '');
   }
   openList({
     title: page.title || 'Videos on this page',

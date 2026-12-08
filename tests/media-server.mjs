@@ -11,7 +11,7 @@ http.createServer((req, res) => {
   let start = 0, end = size - 1, code = 200;
   const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
   if (m) { start = m[1] ? +m[1] : 0; end = m[2] ? +m[2] : size - 1; code = 206; }
-  res.writeHead(code, { 'content-type': type, 'content-length': end - start + 1, 'accept-ranges': 'bytes', ...(code === 206 ? { 'content-range': `bytes ${start}-${end}/${size}` } : {}) });
+  res.writeHead(code, { 'content-type': type, 'content-length': end - start + 1, 'accept-ranges': 'bytes', ...(/efg=/.test(req.url) ? { 'cross-origin-resource-policy': 'same-origin' } : {}), ...(code === 206 ? { 'content-range': `bytes ${start}-${end}/${size}` } : {}) });
   if (req.method === 'HEAD') return res.end();
   const stream = fs.createReadStream(file, { start, end, highWaterMark: 64 * 1024 });
   stream.on('data', (chunk) => { stream.pause(); res.write(chunk); setTimeout(() => stream.resume(), 20); });

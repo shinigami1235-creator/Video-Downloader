@@ -97,7 +97,9 @@ async function collect() {
   }
 
   const key = `streams-${tab.id}`;
-  const streams = pairStreams((await chrome.storage.session.get(key))[key] || []);
+  // newest first, so the video just played is at the top; sound-only files go last
+  const streams = pairStreams((await chrome.storage.session.get(key))[key] || [])
+    .sort((a, b) => (a.kind === 'Audio file') - (b.kind === 'Audio file') || b.at - a.at);
   streams.forEach((s, i) => {
     const mb = (s.size || 0) / 1e6;
     add({
@@ -107,26 +109,54 @@ async function collect() {
       detail: (s.audioUrl ? 'Video with its sound' : s.kind) + (mb ? ` · ${mb < 1 ? '<1' : Math.round(mb)} MB` : '') + ' · loaded while playing',
       thumb: '',
       preview: s.kind !== 'Audio file',
+      size: s.size,
+      caught: true,
+      newest: i === 0,
       kind: 'media',
     });
   });
   return items;
 }
 
-// a video caught while playing has no picture of its own, so show a frame from its file
-// and play it without sound while the pointer is on the row
-function preview(url) {
+// A video caught while playing has no picture of its own, so the row shows a frame from
+// its file and plays it without sound while the pointer is on it. Instagram and Facebook
+// refuse to show their files inside other sites, so the start of the file is fetched here
+// (the extension may read any site) and played from memory.
+const PREVIEW_BYTES = 2_000_000;
+
+async function previewSource(x) {
+  try {
+    const whole = x.size && x.size <= PREVIEW_BYTES;
+    const res = await fetch(x.url, whole ? {} : { headers: { Range: `bytes=0-${PREVIEW_BYTES - 1}` } });
+    if (!res.ok) throw new Error(res.status);
+    return URL.createObjectURL(await res.blob());
+  } catch {
+    return x.url;
+  }
+}
+
+function preview(x) {
   const v = document.createElement('video');
   v.muted = true;
   v.loop = true;
   v.playsInline = true;
-  v.preload = 'metadata';
-  v.src = `${url}#t=0.5`;
+  v.preload = 'auto';
   v.onerror = () => v.remove();
-  const row = () => v.closest('.row');
-  v.addEventListener('loadedmetadata', () => {
-    row()?.addEventListener('mouseenter', () => v.play().catch(() => {}));
-    row()?.addEventListener('mouseleave', () => v.pause());
+  previewSource(x).then((src) => (v.src = `${src}#t=0.5`));
+  // the frame also goes to the app, so its card shows the same picture
+  v.addEventListener('loadeddata', () => {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 320;
+      c.height = Math.round((320 * v.videoHeight) / v.videoWidth) || 180;
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      x.thumb = c.toDataURL('image/jpeg', 0.7);
+    } catch {
+      // a file played straight from the site cannot be copied into a picture
+    }
+    const row = v.closest('.row');
+    row?.addEventListener('mouseenter', () => v.play().catch(() => {}));
+    row?.addEventListener('mouseleave', () => v.pause());
   }, { once: true });
   return v;
 }
@@ -140,12 +170,14 @@ function render() {
     label.className = 'row';
     const box = document.createElement('input');
     box.type = 'checkbox';
-    box.checked = true;
+    // of several videos caught while playing, only the newest is ticked: it is the one
+    // just played, and the rest may be from pages seen before
+    box.checked = !x.caught || x.newest;
     box.dataset.i = i;
     const th = document.createElement('span');
     th.className = 'thumb';
     if (x.thumb) th.style.backgroundImage = `url("${x.thumb.replace(/"/g, '%22')}")`;
-    else if (x.preview) th.append(preview(x.url));
+    else if (x.preview) th.append(preview(x));
     const name = document.createElement('span');
     name.className = 'name';
     const b = document.createElement('b');

@@ -69,6 +69,11 @@ const rows = await popup.$$eval('#list li', (l) => l.map((x) => x.textContent.re
 console.log('popup rows:', rows);
 ok(rows.length === 2 && /Video with its sound/.test(rows[0]), 'the list shows the video once, with its sound');
 await popup.screenshot({ path: new URL('./shots/90-chat-video.png', import.meta.url).pathname });
+const ticked = await popup.$$eval('#list input[type=checkbox]', (l) => l.map((b) => b.checked));
+ok(ticked[0] && ticked.slice(1).every((t) => !t), 'only the newest video is ticked');
+// wait for the preview frame, which goes to the app with the video
+await popup.waitForFunction(() => document.querySelector('#list .thumb video')?.readyState >= 2, null, { timeout: 10000 }).catch(() => {});
+await popup.waitForTimeout(300);
 // only the video, not the other video's sound
 const boxes = await popup.$$('#list input[type=checkbox]');
 for (const [i, b] of boxes.entries()) if (i > 0 && (await b.isChecked())) await b.uncheck();
@@ -76,6 +81,7 @@ await popup.click('#sendBtn');
 
 await app.bringToFront();
 await app.waitForSelector('#card:not([hidden])', { timeout: 30000 });
+ok(/^data:image\/jpeg/.test(await app.getAttribute('#thumb', 'src')) && !(await app.$eval('#thumb', (t) => t.hidden)), "the app's card shows the frame the extension sent");
 await app.click('#downloadBtn');
 await app.waitForFunction(() => document.querySelectorAll('.item.done, .item.failed').length >= 1, null, { timeout: 120000 });
 const status = await app.textContent('.item .status');

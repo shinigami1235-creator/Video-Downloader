@@ -30,8 +30,10 @@ function remember(tabId, entry) {
   saving = saving.then(async () => {
     const k = key(tabId);
     const list = (await chrome.storage.session.get(k))[k] || [];
-    if (list.some((x) => x.url === entry.url)) return;
-    list.push(entry);
+    const seen = list.find((x) => x.url === entry.url);
+    // a video still loading counts as just played, so the newest is the one playing now
+    if (seen) seen.at = entry.at;
+    else list.push(entry);
     await chrome.storage.session.set({ [k]: list.slice(-30) });
   }).catch(() => {});
   return saving;
@@ -53,12 +55,13 @@ chrome.webRequest.onHeadersReceived.addListener(
 );
 
 // Instagram and Facebook can load videos through the site's own background worker, and
-// those requests belong to no tab, so they go to the tabs open on that site
+// those requests belong to no tab, so they go to the tab in front on that site
 async function tabsFor(d) {
   if (d.tabId >= 0) return [d.tabId];
   // the popup's own previews come from the extension and belong to no page
   if (!d.initiator || /^chrome-extension:/.test(d.initiator) || !isMetaStream(d.url)) return [];
-  const tabs = await chrome.tabs.query({ url: `${d.initiator}/*` }).catch(() => []);
+  // only the tab in front: a feed open in another tab must not fill this one's list
+  const tabs = await chrome.tabs.query({ url: `${d.initiator}/*`, active: true }).catch(() => []);
   return tabs.map((t) => t.id);
 }
 
