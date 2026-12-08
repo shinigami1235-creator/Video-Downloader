@@ -139,6 +139,16 @@ export function isVideoPage(url) {
  * closest in time to it as its audioUrl, and those sound files aren't listed on their own.
  */
 export function pairStreams(list) {
+  // Instagram can load one video at two sizes; keep the bigger file of each
+  const biggest = new Map();
+  for (const s of list) {
+    const id = isMetaStream(s.url) && s.kind !== 'Sound' ? metaVideoId(s.url) : '';
+    if (id && (!biggest.has(id) || (s.size || 0) > (biggest.get(id).size || 0))) biggest.set(id, s);
+  }
+  list = list.filter((s) => {
+    const id = isMetaStream(s.url) && s.kind !== 'Sound' ? metaVideoId(s.url) : '';
+    return !id || biggest.get(id) === s;
+  });
   const sounds = list.filter((s) => s.kind === 'Sound');
   const used = new Set();
   const out = [];

@@ -106,10 +106,29 @@ async function collect() {
       title: streams.length > 1 ? `${tab.title} (${i + 1})` : tab.title,
       detail: (s.audioUrl ? 'Video with its sound' : s.kind) + (mb ? ` · ${mb < 1 ? '<1' : Math.round(mb)} MB` : '') + ' · loaded while playing',
       thumb: '',
+      preview: s.kind !== 'Audio file',
       kind: 'media',
     });
   });
   return items;
+}
+
+// a video caught while playing has no picture of its own, so show a frame from its file
+// and play it without sound while the pointer is on the row
+function preview(url) {
+  const v = document.createElement('video');
+  v.muted = true;
+  v.loop = true;
+  v.playsInline = true;
+  v.preload = 'metadata';
+  v.src = `${url}#t=0.5`;
+  v.onerror = () => v.remove();
+  const row = () => v.closest('.row');
+  v.addEventListener('loadedmetadata', () => {
+    row()?.addEventListener('mouseenter', () => v.play().catch(() => {}));
+    row()?.addEventListener('mouseleave', () => v.pause());
+  }, { once: true });
+  return v;
 }
 
 function render() {
@@ -126,6 +145,7 @@ function render() {
     const th = document.createElement('span');
     th.className = 'thumb';
     if (x.thumb) th.style.backgroundImage = `url("${x.thumb.replace(/"/g, '%22')}")`;
+    else if (x.preview) th.append(preview(x.url));
     const name = document.createElement('span');
     name.className = 'name';
     const b = document.createElement('b');

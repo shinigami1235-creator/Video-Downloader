@@ -26,4 +26,10 @@ await popup.waitForFunction(() => !document.querySelector('#pick').hidden || /No
 const rows = await popup.$$eval('#list li', (l) => l.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
 console.log('popup rows:', rows);
 ok(rows.length === 2 && /Video with its sound/.test(rows[0]), 'the worker-fetched video is listed once, with its sound');
+await popup.waitForFunction(() => [...document.querySelectorAll('#list .thumb video')].some((v) => v.readyState >= 2), null, { timeout: 10000 }).catch(() => {});
+const frames = await popup.$$eval('#list .thumb video', (l) => l.map((v) => ({ w: v.videoWidth, ready: v.readyState })));
+console.log('previews:', frames);
+ok(frames.length === 1 && frames[0].w > 0, 'the video row shows a frame from its file, the sound row shows none');
+await popup.setViewportSize({ width: 400, height: 360 });
+await popup.screenshot({ path: new URL('./shots/91-previews.png', import.meta.url).pathname });
 await ctx.close();

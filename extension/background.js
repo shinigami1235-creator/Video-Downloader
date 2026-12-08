@@ -56,7 +56,8 @@ chrome.webRequest.onHeadersReceived.addListener(
 // those requests belong to no tab, so they go to the tabs open on that site
 async function tabsFor(d) {
   if (d.tabId >= 0) return [d.tabId];
-  if (!d.initiator || !isMetaStream(d.url)) return [];
+  // the popup's own previews come from the extension and belong to no page
+  if (!d.initiator || /^chrome-extension:/.test(d.initiator) || !isMetaStream(d.url)) return [];
   const tabs = await chrome.tabs.query({ url: `${d.initiator}/*` }).catch(() => []);
   return tabs.map((t) => t.id);
 }
