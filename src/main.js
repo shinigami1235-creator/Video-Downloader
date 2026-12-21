@@ -32,6 +32,7 @@ const settings = {
   sttModel: 'good',
   sttTranslate: false,
   sttSrt: false,
+  sttStamps: false,
   sttKeep: false,
   gpu: false,
   sttWords: '',
@@ -589,6 +590,7 @@ function renderOptions() {
   $('sttModel').value = settings.sttModel;
   $('sttTranslate').checked = settings.sttTranslate;
   $('sttSrt').checked = settings.sttSrt;
+  $('sttStamps').checked = settings.sttStamps;
   $('sttKeep').checked = settings.sttKeep;
   $('sttKeep').closest('label').hidden = audioOnly;
   $('qualityRow').hidden = !(type === 'video' || (stt && settings.sttKeep && !audioOnly));
@@ -666,6 +668,7 @@ function sttOpts() {
     model: settings.sttModel,
     translate: settings.sttTranslate,
     srt: settings.sttSrt,
+    stamps: settings.sttStamps,
     keepVideo: settings.sttKeep && !current?.info?.audioOnly,
     gpu: paths.platform === 'windows' && settings.gpu,
     words: settings.sttWords,
@@ -783,7 +786,7 @@ function typeName(it) {
   if (o.type === 'mp3') return 'MP3';
   if (o.type === 'm4a') return 'M4A';
   if (o.type === 'small') return `MP4 under ${o.smallMB} MB`;
-  if (o.type === 'transcript') return o.srt ? 'TXT and SRT' : 'TXT';
+  if (o.type === 'transcript') return (o.stamps ? 'TXT with time stamps' : 'TXT') + (o.srt ? ' and SRT' : '');
   return o.height ? `MP4 ${o.height}p` : 'MP4';
 }
 
@@ -1135,7 +1138,7 @@ async function start() {
       saveSettings();
     });
   }
-  for (const [id, key] of [['sttTranslate', 'sttTranslate'], ['sttSrt', 'sttSrt'], ['sttKeep', 'sttKeep']]) {
+  for (const [id, key] of [['sttTranslate', 'sttTranslate'], ['sttSrt', 'sttSrt'], ['sttStamps', 'sttStamps'], ['sttKeep', 'sttKeep']]) {
     $(id).addEventListener('change', () => {
       settings[key] = $(id).checked;
       saveSettings();

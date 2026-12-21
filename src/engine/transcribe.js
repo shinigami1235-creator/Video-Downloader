@@ -104,32 +104,49 @@ export function readWords(text) {
 
 const applyFixes = (text, fixes) => fixes.reduce((t, [re, to]) => t.replace(re, to), text);
 
-/** Segments into paragraphs, starting a new one after a pause of 1.5 seconds or more. */
-export function toParagraphs(segments) {
+/** 75.4 seconds as "1:15", and 3725 as "1:02:05". */
+export function clockStamp(sec) {
+  const t = Math.floor(sec || 0);
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const ss = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/**
+ * Segments into paragraphs, starting a new one after a pause of 1.5 seconds or more.
+ * With stamps, each paragraph starts with the time it is said, like [12:04], and runs
+ * no longer than 30 seconds, so a stamp is never far from the words it marks.
+ */
+export function toParagraphs(segments, { stamps = false, offset = 0 } = {}) {
   const paras = [];
   let cur = [];
+  let start = 0;
   let lastEnd = null;
+  const close = () => {
+    if (!cur.length) return;
+    paras.push((stamps ? `[${clockStamp(start + offset)}] ` : '') + cur.join(' '));
+    cur = [];
+  };
   for (const s of segments) {
     const text = (s.text || '').trim();
     // whisper writes sounds it hears as [Music] or (applause)
     if (!text || /^\[.*\]$/.test(text) || /^\(.*\)$/.test(text)) continue;
-    if (lastEnd != null && s.from - lastEnd >= 1.5 && cur.length) {
-      paras.push(cur.join(' '));
-      cur = [];
-    }
+    if (lastEnd != null && (s.from - lastEnd >= 1.5 || (stamps && s.from - start >= 30))) close();
+    if (!cur.length) start = s.from;
     cur.push(text);
     lastEnd = s.to;
   }
-  if (cur.length) paras.push(cur.join(' '));
+  close();
   return paras.join('\n\n');
 }
 
 /**
- * Writes outBase.txt (and outBase.srt when srt is on) from the speech in `input`,
+ * Writes outBase.txt (with time stamps when stamps is on, and outBase.srt when srt is on) from the speech in `input`,
  * which can be any video or audio file. Returns the files written.
  * onProgress(fraction, step) runs as it goes.
  */
-export async function transcribeFile(input, outBase, { model = 'good', language = 'auto', translate = false, srt = false, gpu = false, words = '', signal, onProgress } = {}) {
+export async function transcribeFile(input, outBase, { model = 'good', language = 'auto', translate = false, srt = false, stamps = false, offset = 0, gpu = false, words = '', signal, onProgress } = {}) {
   const w = await ensureWhisper(model, {
     gpu,
     onDownload: (label, r, t) => onProgress?.(t > 0 ? r / t : 0, label),
@@ -169,7 +186,7 @@ export async function transcribeFile(input, outBase, { model = 'good', language 
       from: (s.offsets?.from || 0) / 1000,
       to: (s.offsets?.to || 0) / 1000,
     }));
-    const text = applyFixes(toParagraphs(segments), fixes);
+    const text = applyFixes(toParagraphs(segments, { stamps, offset }), fixes);
     if (!text) throw new Error('No speech was found in it.');
     const out = [outBase + '.txt'];
     await mkdir(dirname(outBase));

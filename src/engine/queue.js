@@ -400,6 +400,9 @@ export class Queue {
   async transcribeAll(it, { keepSource, signal, paint }) {
     const o = it.opts;
     const out = [];
+    // a part saved on its own starts at 0:00, so its stamps move to where it sits in the video
+    const parts = o.sections?.length > 1 && o.join ? null : o.sections;
+    const offsets = parts?.length === it.files.length ? parts.map((p) => p.from || 0) : [];
     for (const [i, file] of it.files.entries()) {
       // "Clinic tour 1080p.mp4" becomes "Clinic tour"
       let name = basename(file).replace(/\.[^.]+$/, '').replace(/ \d{3,4}p$/, '');
@@ -413,6 +416,8 @@ export class Queue {
           language: o.language,
           translate: o.translate,
           srt: o.srt,
+          stamps: o.stamps,
+          offset: offsets[i] || 0,
           gpu: o.gpu,
           words: o.words,
           signal,
