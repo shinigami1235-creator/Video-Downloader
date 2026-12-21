@@ -3,7 +3,7 @@
 // backend/ and tools.js.
 
 import { runProcess } from '../backend/proc.js';
-import { tools, baseArgs, ytdlpEnv } from './tools.js';
+import { tools, baseArgs, ytdlpEnv, withYtdlp } from './tools.js';
 
 // ---- sign-in and referer ----------------------------------------------------
 
@@ -32,7 +32,7 @@ export async function lookUp(url, { signal, auth } = {}) {
   const args = [...baseArgs(), ...authArgs(auth), '-J', '--flat-playlist', url];
   let json = null;
   try {
-    const r = await runProcess(tools.ytdlp, args, { env: ytdlpEnv(), signal, keep: 50 });
+    const r = await withYtdlp(() => runProcess(tools.ytdlp, args, { env: ytdlpEnv(), signal, keep: 50 }));
     const line = r.lines.find((l) => l.startsWith('{'));
     json = line ? JSON.parse(line) : null;
   } catch (e) {

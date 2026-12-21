@@ -3,7 +3,7 @@
 
 import { paths, join, exists, remove, readJson, writeJson, writeText, mkdir, rename, basename, invoke } from '../backend/index.js';
 import { runProcess, newJobId } from '../backend/proc.js';
-import { tools, ytdlpEnv, toolsDir } from './tools.js';
+import { tools, ytdlpEnv, toolsDir, withYtdlp } from './tools.js';
 import { downloadArgs, parseLine, plainError, rawDetails, stepName } from './ytdlp.js';
 import { shrinkVideo, probeDuration } from './shrink.js';
 
@@ -305,6 +305,10 @@ export class Queue {
   }
 
   runYtdlp(it, args, signal, errors, paint) {
+    return withYtdlp(() => this.ytdlpNow(it, args, signal, errors, paint));
+  }
+
+  ytdlpNow(it, args, signal, errors, paint) {
     return runProcess(tools.ytdlp, args, {
       env: ytdlpEnv(),
       signal,

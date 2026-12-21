@@ -4,7 +4,7 @@ import '@fontsource/inter/600.css';
 import './styles.css';
 
 import { initBackend, paths, join, dirname, basename, invoke, on, readJson, writeJson, openDialog, mkdir, remove, writeText, list, exists } from './backend/index.js';
-import { locateTools, missingTools, installTools, SETUP_STEPS, stepSize, updateYtdlp, ytdlpVersion, toolsDir, tools } from './engine/tools.js';
+import { locateTools, missingTools, installTools, SETUP_STEPS, stepSize, updateYtdlp, ytdlpVersion, ytdlpUpdating, ytdlpBusy, toolsDir, tools } from './engine/tools.js';
 import { lookUp, isYouTube } from './engine/ytdlp.js';
 import { MODELS, LANGUAGES } from './engine/transcribe.js';
 import { Queue } from './engine/queue.js';
@@ -292,7 +292,7 @@ async function look(url = $('linkInput').value.trim(), auth = null, fallbackTitl
   const controller = new AbortController();
   lookController = controller;
   $('lookBtn').disabled = true;
-  show($('linkMsg'), 'Reading the link', 'info');
+  show($('linkMsg'), ytdlpUpdating() ? 'Updating yt-dlp, then reading the link' : 'Reading the link', 'info');
   showDetails('');
   try {
     // a watch link opened from a playlist reads the video and the playlist side by side,
@@ -976,7 +976,7 @@ async function openSettings() {
 async function runUpdate(fromButton) {
   if (fromButton) {
     $('updateBtn').disabled = true;
-    show($('updateMsg'), 'Checking for a newer yt-dlp', 'info');
+    show($('updateMsg'), ytdlpBusy() ? 'Checking for a newer yt-dlp once the downloads finish' : 'Checking for a newer yt-dlp', 'info');
   }
   try {
     const r = await updateYtdlp();

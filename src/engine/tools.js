@@ -137,7 +137,30 @@ export function baseArgs() {
   return a;
 }
 
-export async function ytdlpVersion() {
+// yt-dlp on Windows and Mac is one program file that keeps reading itself while it runs.
+// Replacing it during a run breaks that run with "Error -3 while decompressing data:
+// incorrect header check", so an update waits for running copies to finish and new runs
+// wait for the update.
+let updating = null;
+let running = 0;
+let idle = [];
+
+export const ytdlpUpdating = () => !!updating;
+export const ytdlpBusy = () => running > 0;
+
+/** Runs fn as one use of yt-dlp, after any update in progress. */
+export async function withYtdlp(fn) {
+  while (updating) await updating.catch(() => {});
+  running += 1;
+  try {
+    return await fn();
+  } finally {
+    running -= 1;
+    if (!running) idle.splice(0).forEach((r) => r());
+  }
+}
+
+async function versionNow() {
   try {
     const r = await runProcess(tools.ytdlp, ['--version'], { env: ytdlpEnv() });
     return r.lines.filter(Boolean).pop()?.trim() || '';
@@ -146,14 +169,27 @@ export async function ytdlpVersion() {
   }
 }
 
+export async function ytdlpVersion() {
+  return withYtdlp(versionNow);
+}
+
+
 /**
  * Updates yt-dlp to the newest release. Returns { updated, version }.
  * yt-dlp replaces its own program file, which works since it sits in the app's own folder.
  */
 export async function updateYtdlp() {
   if (!isWin() && !isMac()) return { updated: false, version: await ytdlpVersion() };
-  const r = await runProcess(tools.ytdlp, ['-U'], { env: ytdlpEnv() });
-  const text = r.lines.join('\n');
-  const updated = /Updated yt-dlp to/i.test(text);
-  return { updated, version: await ytdlpVersion() };
+  while (updating) await updating.catch(() => {});
+  updating = (async () => {
+    if (running) await new Promise((r) => idle.push(r));
+    const r = await runProcess(tools.ytdlp, ['-U'], { env: ytdlpEnv() });
+    const updated = /Updated yt-dlp to/i.test(r.lines.join('\n'));
+    return { updated, version: await versionNow() };
+  })();
+  try {
+    return await updating;
+  } finally {
+    updating = null;
+  }
 }
