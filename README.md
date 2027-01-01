@@ -137,4 +137,4 @@ The code that runs yt-dlp is in `src/engine`: `tools.js` installs the programs, 
 
 ## Tests
 
-`tests/t01-flow.mjs` and `tests/t02-features.mjs` run the whole app in a browser against `tests/fake-ytdlp.py`, which answers test links with made-up details and hands downloads to the real yt-dlp pointed at test clips on `tests/media-server.mjs`. `tests/t03-extension.mjs` loads the extension in Chromium and checks its list against `tests/media/ext.html`. The test clips are made with FFmpeg's test pattern and are left out of this folder.
+`tests/t01-flow.mjs` and `tests/t02-features.mjs` run the whole app in a browser against `tests/fake-ytdlp.py`, which answers test links with made-up details and hands downloads to the real yt-dlp pointed at test clips on `tests/media-server.mjs`. `tests/t03-extension.mjs` loads the extension in Chromium and checks its list against `tests/media/ext.html`. `tests/t19-web-page-instead.mjs` runs the download list from Node, with no browser, against a site that sends a web page in place of the video, as GIPHY does. The test clips are made with FFmpeg's test pattern and are left out of this folder.

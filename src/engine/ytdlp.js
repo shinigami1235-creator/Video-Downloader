@@ -250,7 +250,9 @@ export function downloadArgs(url, opts) {
   }
 
   // a file already there under this name came out unfinished, so it is fetched again
-  if (opts.force) a.push('--force-overwrites');
+  // yt-dlp says it prefers web pages, and GIPHY then sends one in place of the video, saved
+  // under the video's name. The second try asks for the file as it is.
+  if (opts.force) a.push('--force-overwrites', '--add-headers', 'Accept:*/*');
   if (opts.subs) a.push('--write-subs', '--write-auto-subs', '--sub-langs', opts.subs, '--convert-subs', 'srt');
   if (opts.thumb) a.push('--write-thumbnail', '--convert-thumbnails', 'jpg');
   if (opts.sponsor) a.push('--sponsorblock-remove', 'sponsor,selfpromo,interaction');
